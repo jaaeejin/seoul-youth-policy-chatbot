@@ -199,13 +199,29 @@ def test_citations():
     assert not rag.is_not_found("월세 지원이 있어요 [1]. " * 5)
 
 
+def test_closed_notice_added_once():
+    srcs = [{"no": 1, "name": "서울시 청년수당", "status": "마감", "period": "2026.5.27~5.29"},
+            {"no": 2, "name": "서울시 청년수당", "status": "마감", "period": "2026.5.27~5.29"},
+            {"no": 3, "name": "국민취업지원제도", "status": "상시"}]
+    out = rag.add_closed_notice("청년수당은 월 50만원이에요 [1].", srcs)
+    assert out.count("지난 공고") == 1 and "2026.5.27~5.29" in out and "[1]" in out
+    assert rag.add_closed_notice("지난 공고예요 [1].", srcs) == "지난 공고예요 [1]."
+    assert rag.add_closed_notice("상시예요 [3].", srcs[2:]) == "상시예요 [3]."
+
+
+def test_query_for_embedding_drops_pii_marks():
+    q = rag.query_for_embedding(rag.mask_pii("자취 시작하는데 월세 지원 있어? 내 번호는 010-1234-5678"))
+    assert q == "자취 시작하는데 월세 지원 있어?"
+    assert rag.query_for_embedding("[전화번호]") == "[전화번호]"
+
+
 # ---------- 배포 스크립트 ----------
 def test_deploy_script_steps():
     """3주차 배포에서 문서 업로드 단계가 빠진 채 배포된 일을 다시 막는 검사."""
     sh = (ROOT / "scripts" / "deploy.sh").read_bytes()
     assert b"\r\n" not in sh, "deploy.sh는 LF 줄바꿈이어야 CloudShell에서 돈다"
     text = sh.decode("utf-8")
-    for step in ["sync_policies.py", "raw/docs/", "wait_ingest.py", "show_answer.py", "create-invalidation"]:
+    for step in ["sync_policies.py", "raw/docs/", "wait_ingest.py", "show_answer.py", "create-invalidation", "--parameter-overrides MaxDistance="]:
         assert step in text, f"deploy.sh에 {step} 단계가 없음"
     import re as _re
     for script in set(_re.findall(r"scripts/(\w+\.(?:py|sh))", text)):

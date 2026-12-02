@@ -34,7 +34,9 @@ echo "== 3. CloudFormation 배포: ${STACK} (CloudFront 생성에 몇 분 걸림
 aws cloudformation deploy --region "$REGION" \
   --template-file /tmp/packaged.yaml --stack-name "$STACK" \
   --capabilities CAPABILITY_NAMED_IAM --no-fail-on-empty-changeset \
+  --parameter-overrides MaxDistance="${MAX_DISTANCE:-0.8}" \
   --tags Project="$PROJECT" Stage="$STAGE" Course=cloud-architecture
+# ↑ deploy는 기존 스택의 파라미터를 이전 값 그대로 쓰므로(템플릿 기본값을 바꿔도 반영 안 됨) 조정값은 매번 넘긴다
 
 out() { aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" \
   --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }

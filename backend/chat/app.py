@@ -86,7 +86,7 @@ def generate(user_message: str):
         modelId=CHAT_MODEL_ID,
         system=[{"text": rag.SYSTEM_PROMPT}],
         messages=[{"role": "user", "content": [{"text": user_message}]}],
-        inferenceConfig={"maxTokens": 800, "temperature": 0.2, "topP": 0.9},
+        inferenceConfig={"maxTokens": 800, "temperature": 0.0},
     )
     text = "".join(c.get("text", "") for c in res["output"]["message"]["content"]).strip()
     return text, res.get("usage", {})
@@ -123,7 +123,7 @@ def chat(body):
     named = rag.match_policy_names(masked, policies)
     flt = rag.build_filter(req["age"], req["target"], req["openOnly"], today, named or None)
 
-    vector = embed(masked)
+    vector = embed(rag.query_for_embedding(masked))
     results = search(vector, flt)
     if named and not results:             # 이름으로 좁혔는데 조건에 막혀 아무것도 없으면 이름 조건만 풀어 다시 찾는다
         flt = rag.build_filter(req["age"], req["target"], req["openOnly"], today)
@@ -150,6 +150,8 @@ def chat(body):
             # 답변에 붙은 번호의 조각만 출처로 보여 준다. 번호를 하나도 안 붙였으면 검색 상위 조각을 보여 준다
             nums = cited or list(range(1, min(3, len(evidence)) + 1))
             sources = [source_card(n, evidence[n - 1], by_id, today) for n in nums]
+            # 모델이 '지난 공고'라고 알리지 않아도, 마감된 공고를 근거로 썼으면 코드에서 반드시 덧붙인다
+            answer = rag.add_closed_notice(answer, sources)
 
     latency_ms = int((time.time() - started) * 1000)
     log_id = str(uuid.uuid4())
