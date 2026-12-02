@@ -41,14 +41,11 @@ out() { aws cloudformation describe-stacks --region "$REGION" --stack-name "$STA
 API_URL="$(out ApiUrl)"; WEB_URL="$(out WebUrl)"; WEB_BUCKET="$(out WebBucketName)"
 DIST_ID="$(out DistributionId)"; DOCS_BUCKET="$(out DocsBucketName)"; TABLE="$(out PoliciesTableName)"
 
-echo "== 4. 예시 정책 데이터 넣기 → ${TABLE}"
-python3 scripts/seed_policies.py "$TABLE" data/sample_policies.json "$REGION"
-
-echo "== 5. 문서 버킷 폴더(raw/ · processed/) 만들기"
+echo "== 4. 문서 버킷 폴더(raw/ · processed/) 만들기"
 aws s3api put-object --bucket "$DOCS_BUCKET" --key raw/ >/dev/null
 aws s3api put-object --bucket "$DOCS_BUCKET" --key processed/ >/dev/null
 
-echo "== 5-1. 벡터 저장소(S3 Vectors) — 3주차 적재용 인덱스 (Titan V2, 1024차원)"
+echo "== 5. 벡터 저장소(S3 Vectors) 인덱스 확인 (Titan V2, 1024차원)"
 VBUCKET="${PROJECT}-vectors-${ACCOUNT}"
 VINDEX="policy-chunks"
 DIM=1024   # Titan Text Embeddings V2 (template.yaml의 EmbedDimension과 같게)

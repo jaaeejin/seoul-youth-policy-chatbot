@@ -1,7 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
-  Seoul youth policy RAG chatbot - week 2 base environment
-  (S3 docs store, DynamoDB, least-privilege IAM roles, Lambda + HTTP API, S3 + CloudFront web)
+  Seoul youth policy RAG chatbot - week 3 MVP
+  (S3 docs store + ingest Lambda, S3 Vectors search, Bedrock Titan V2 / Nova Lite,
+  DynamoDB, least-privilege IAM roles, Lambda + HTTP API, S3 + CloudFront web)
 
 Parameters:
   ProjectName:
@@ -20,11 +21,16 @@ Parameters:
   ChatModelId:
     Type: String
     Default: apac.amazon.nova-lite-v1:0
+  # 검색 조각을 근거로 인정하는 최대 코사인 거리 (작을수록 엄격). 3주차 대표 질문으로 맞춘 값
+  MaxDistance:
+    Type: String
+    Default: "0.6"
 
 Resources:
   # ---------- 문서 저장소 (raw/ · processed/) ----------
   DocsBucket:
     Type: AWS::S3::Bucket
+    DependsOn: IngestInvokePermission
     Properties:
       BucketName: !Sub "${ProjectName}-docs-${AWS::AccountId}-${AWS::Region}"
       VersioningConfiguration:
@@ -42,6 +48,18 @@ Resources:
       OwnershipControls:
         Rules:
           - ObjectOwnership: BucketOwnerEnforced
+      # raw/docs/*.md 가 올라오면 문서 처리 Lambda 실행 (3주차)
+      NotificationConfiguration:
+        LambdaConfigurations:
+          - Event: s3:ObjectCreated:*
+            Function: !GetAtt IngestFunction.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: raw/docs/
+                  - Name: suffix
+                    Value: .md
       Tags:
         - Key: Project
           Value: !Ref ProjectName
@@ -223,19 +241,18 @@ Resources:
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
+              # 버킷 ARN을 GetAtt로 참조하면 버킷 알림 → 함수 → 역할 → 버킷 순환 참조가 생겨 이름으로 적는다
               - Sid: ReadRaw
                 Effect: Allow
                 Action: [s3:GetObject]
-                Resource: !Sub "${DocsBucket.Arn}/raw/*"
-              - Sid: WriteRawAndProcessed
+                Resource: !Sub "arn:aws:s3:::${ProjectName}-docs-${AWS::AccountId}-${AWS::Region}/raw/*"
+              - Sid: WriteProcessed
                 Effect: Allow
                 Action: [s3:PutObject]
-                Resource:
-                  - !Sub "${DocsBucket.Arn}/raw/*"
-                  - !Sub "${DocsBucket.Arn}/processed/*"
+                Resource: !Sub "arn:aws:s3:::${ProjectName}-docs-${AWS::AccountId}-${AWS::Region}/processed/*"
               - Sid: WritePolicyMeta
                 Effect: Allow
-                Action: [dynamodb:PutItem, dynamodb:UpdateItem]
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
                 Resource: !GetAtt PoliciesTable.Arn
               - Sid: EmbedChunks
                 Effect: Allow
@@ -257,6 +274,12 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub "/aws/lambda/${ProjectName}-${Stage}-chat"
+      RetentionInDays: 90
+
+  IngestLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${ProjectName}-${Stage}-ingest"
       RetentionInDays: 90
 
   PoliciesFunction:
@@ -283,8 +306,9 @@ Resources:
       Handler: app.handler
       Code: ../backend/chat
       Role: !GetAtt ChatFunctionRole.Arn
-      MemorySize: 256
-      Timeout: 15
+      MemorySize: 512
+      # 임베딩 + 검색 + 답변 생성. HTTP API 통합 제한(30초)보다 짧게
+      Timeout: 29
       Environment:
         Variables:
           POLICIES_TABLE: !Ref PoliciesTable
@@ -295,6 +319,37 @@ Resources:
           CHAT_MODEL_ID: !Ref ChatModelId
           VECTOR_BUCKET: !Sub "${ProjectName}-vectors-${AWS::AccountId}"
           VECTOR_INDEX: policy-chunks
+          TOP_K: "5"
+          MAX_DISTANCE: !Ref MaxDistance
+
+  # 문서 처리: raw/docs/*.md → 분할 → Titan V2 임베딩 → S3 Vectors 적재 → 정책 목록 갱신
+  IngestFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: IngestLogGroup
+    Properties:
+      FunctionName: !Sub "${ProjectName}-${Stage}-ingest"
+      Runtime: python3.13
+      Handler: app.handler
+      Code: ../backend/ingest
+      Role: !GetAtt IngestRole.Arn
+      MemorySize: 512
+      Timeout: 300
+      Environment:
+        Variables:
+          POLICIES_TABLE: !Ref PoliciesTable
+          EMBED_MODEL_ID: !Ref EmbedModelId
+          EMBED_DIMENSION: !Ref EmbedDimension
+          VECTOR_BUCKET: !Sub "${ProjectName}-vectors-${AWS::AccountId}"
+          VECTOR_INDEX: policy-chunks
+
+  IngestInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref IngestFunction
+      Action: lambda:InvokeFunction
+      Principal: s3.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !Sub "arn:aws:s3:::${ProjectName}-docs-${AWS::AccountId}-${AWS::Region}"
 
   # ---------- HTTP API (API Gateway v2) ----------
   HttpApi:
@@ -363,6 +418,13 @@ Resources:
     Properties:
       ApiId: !Ref HttpApi
       RouteKey: POST /chat
+      Target: !Sub "integrations/${ChatIntegration}"
+
+  FeedbackRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: POST /feedback
       Target: !Sub "integrations/${ChatIntegration}"
 
   PoliciesInvokePermission:

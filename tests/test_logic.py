@@ -1,5 +1,6 @@
-"""AWS 없이 돌리는 단위 테스트: python -m pytest tests  (또는 python tests/test_logic.py)"""
+"""AWS 없이 돌리는 단위 테스트: python tests/test_logic.py  (pytest로도 실행 가능)"""
 import importlib.util
+import json
 import os
 import sys
 import types
@@ -8,54 +9,184 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# boto3 가짜 모듈 (네트워크 없이 import만 되게)
-fake = types.ModuleType("boto3")
-fake.resource = lambda *a, **k: types.SimpleNamespace(Table=lambda name: None)
-sys.modules["boto3"] = fake
-os.environ.update(POLICIES_TABLE="t", CHATLOGS_TABLE="t")
+# boto3 · botocore 가짜 모듈 (네트워크 없이 import만 되게)
+fake_boto3 = types.ModuleType("boto3")
+fake_boto3.resource = lambda *a, **k: types.SimpleNamespace(Table=lambda name: None)
+fake_boto3.client = lambda *a, **k: None
+sys.modules["boto3"] = fake_boto3
+fake_bc = types.ModuleType("botocore")
+fake_bc_config = types.ModuleType("botocore.config")
+fake_bc_config.Config = lambda **k: None
+fake_bc_exc = types.ModuleType("botocore.exceptions")
 
 
-def load(name):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "backend" / name / "app.py")
+class ClientError(Exception):
+    def __init__(self, code="X"):
+        self.response = {"Error": {"Code": code}}
+
+
+fake_bc_exc.ClientError = ClientError
+sys.modules.update({"botocore": fake_bc, "botocore.config": fake_bc_config, "botocore.exceptions": fake_bc_exc})
+os.environ.update(POLICIES_TABLE="t", CHATLOGS_TABLE="t", EMBED_MODEL_ID="m", VECTOR_BUCKET="b", VECTOR_INDEX="i")
+
+
+def load(folder, module="app"):
+    path = ROOT / "backend" / folder
+    sys.path.insert(0, str(path))
+    spec = importlib.util.spec_from_file_location(f"{folder}_{module}", path / f"{module}.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    sys.path.remove(str(path))
     return mod
 
 
 policies = load("policies")
+rag = load("chat", "rag")
 chat = load("chat")
+docparse = load("ingest", "docparse")
+DOCS = sorted((ROOT / "data" / "docs").glob("*.md"))
 
 
+# ---------- 모집 상태 ----------
 def test_deadline_status():
-    today = date(2026, 11, 24)
+    today = date(2026, 12, 2)
     assert policies.deadline_status(None, today) == "상시"
-    assert policies.deadline_status("2026-11-23", today) == "마감"
-    assert policies.deadline_status("2026-11-28", today) == "마감 임박"
-    assert policies.deadline_status("2026-12-20", today) == "모집 중"
+    assert policies.deadline_status("2026-12-01", today) == "마감"
+    assert policies.deadline_status("2026-12-09", today) == "마감 임박"
+    assert policies.deadline_status("2026-12-10", today) == "모집 중"
 
 
 def test_chat_uses_same_deadline_rule():
-    today = date(2026, 11, 24)
-    for d in [None, "2026-11-23", "2026-11-24", "2026-12-01", "2026-12-02"]:
-        assert chat.deadline_status(d, today) == policies.deadline_status(d, today)
+    today = date(2026, 12, 2)
+    for d in [None, "2026-11-30", "2026-12-02", "2026-12-09", "2026-12-31"]:
+        assert rag.deadline_status(d, today) == policies.deadline_status(d, today)
 
 
+# ---------- 문서 읽기 · 분할 ----------
+def test_all_docs_parse_and_chunk():
+    assert len(DOCS) >= 15, "문서가 15건 이상 있어야 함"
+    ids = set()
+    for p in DOCS:
+        meta, body = docparse.parse_doc(p.read_text(encoding="utf-8"))
+        assert meta["policyId"] == p.stem, f"{p.name}: 파일 이름과 policyId가 다름"
+        assert meta["policyId"] not in ids
+        ids.add(meta["policyId"])
+        assert meta["url"].startswith("https://")
+        assert 0 <= meta["ageMin"] <= meta["ageMax"] <= 99
+        assert set(meta["targets"]) <= {"학생", "취업준비생", "직장인"}
+        if meta.get("deadline"):
+            date.fromisoformat(meta["deadline"])
+        chunks = docparse.make_chunks(meta, body)
+        assert 1 <= len(chunks) <= 12
+        for c in chunks:
+            assert c["text"].startswith(f"[{meta['name']}]")
+            assert len(c["text"]) <= docparse.MAX_CHARS + 80
+            # 벡터 필터 메타데이터는 2KB 제한 (text는 필터에 안 쓰는 키)
+            small = {"policyId": meta["policyId"], "category": meta["category"], "section": c["section"],
+                     "ageMin": meta["ageMin"], "ageMax": meta["ageMax"], "targets": meta["targets"]}
+            assert len(json.dumps(small, ensure_ascii=False).encode()) < 2048
+
+
+def test_long_section_is_cut_with_overlap():
+    meta = {"policyId": "x-test", "name": "테스트"}
+    body = "## 긴 항목\n" + "\n".join(f"{i:03d} " + "가" * 60 for i in range(30))
+    chunks = docparse.make_chunks(meta, body)
+    assert len(chunks) >= 3
+    assert all(len(c["text"]) <= docparse.MAX_CHARS + 20 for c in chunks)
+    # 앞 조각의 끝부분이 다음 조각 앞에 다시 나온다 (겹침)
+    tail = chunks[0]["text"][-50:]
+    assert tail in chunks[1]["text"]
+
+
+def test_short_section_merges_into_previous():
+    meta = {"policyId": "x-test", "name": "테스트"}
+    body = "## 지원 내용\n" + "내용 " * 50 + "\n## 문의\n콜센터 120"
+    chunks = docparse.make_chunks(meta, body)
+    assert len(chunks) == 1 and "[문의]" in chunks[0]["text"]
+
+
+def test_parse_doc_errors():
+    for bad in ["내용만 있음", "---\nname: x\n---\n본문", "---\npolicyId: BAD ID\nname: a\nagency: b\ncategory: c\nurl: d\n---\n"]:
+        try:
+            docparse.parse_doc(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"오류가 나야 함: {bad!r}")
+
+
+def test_deadline_num():
+    assert docparse.deadline_num(None) == 99991231
+    assert docparse.deadline_num("2026-08-31") == 20260831
+
+
+# ---------- 요청 검사 · 개인정보 ----------
 def test_chat_rejects_bad_body():
-    assert chat.handler({"body": "[1]"}, None)["statusCode"] == 400
-    assert chat.handler({"body": '{"question": 123}'}, None)["statusCode"] == 400
-    assert chat.handler({"body": "{}"}, None)["statusCode"] == 400
-    assert chat.handler({"body": "not json"}, None)["statusCode"] == 400
+    for body in ["[1]", '{"question": 123}', "{}", "not json", '{"question": "a", "filters": {"age": "abc"}}',
+                 '{"question": "a", "filters": {"target": "군인"}}', '{"question": "a", "filters": {"openOnly": "yes"}}',
+                 '{"question": "' + "가" * 501 + '"}']:
+        assert chat.handler({"body": body, "rawPath": "/chat"}, None)["statusCode"] == 400, body
+
+
+def test_feedback_rejects_bad_body():
+    for body in ["{}", '{"logId": "x", "helpful": true}', '{"logId": "3f1c2c6e-0000-4000-8000-000000000000", "helpful": "yes"}']:
+        assert chat.handler({"body": body, "rawPath": "/feedback"}, None)["statusCode"] == 400, body
+
+
+def test_parse_request_ok():
+    r = rag.parse_request({"question": "  월세  ", "filters": {"age": "27", "target": "직장인", "openOnly": True}})
+    assert r == {"question": "월세", "age": 27, "target": "직장인", "openOnly": True}
 
 
 def test_mask_pii():
-    s = chat.mask_pii("내 번호 010-1234-5678, 주민번호 990101-1234567, a.b@c.com")
+    s = rag.mask_pii("내 번호 010-1234-5678, 01098765432, 주민번호 990101-1234567, a.b@c.com")
     assert "010" not in s and "990101" not in s and "@" not in s
-    assert "[전화번호]" in s and "[주민번호]" in s and "[이메일]" in s
+    assert s.count("[전화번호]") == 2 and "[주민번호]" in s and "[이메일]" in s
+
+
+# ---------- 검색 필터 · 근거 판단 ----------
+def test_build_filter():
+    assert rag.build_filter() is None
+    assert rag.build_filter(target="학생") == {"targets": {"$eq": "학생"}}
+    f = rag.build_filter(age=27, target="직장인", open_only=True, today=date(2026, 12, 2), policy_ids={"b", "a"})
+    assert f == {"$and": [{"ageMin": {"$lte": 27}}, {"ageMax": {"$gte": 27}}, {"targets": {"$eq": "직장인"}},
+                          {"deadlineNum": {"$gte": 20261202}}, {"policyId": {"$in": ["a", "b"]}}]}
+
+
+def test_match_policy_names():
+    ps = [{"policyId": "allow", "name": "서울시 청년수당"}, {"policyId": "rent", "name": "서울시 청년월세 지원"},
+          {"policyId": "sesac", "name": "서울시 청년취업사관학교 (SeSAC)"}]
+    assert rag.match_policy_names("청년수당 신청 언제야?", ps) == {"allow"}
+    assert rag.match_policy_names("청년 월세 지원 조건", ps) == {"rent"}
+    assert rag.match_policy_names("청년취업사관학교 캠퍼스", ps) == {"sesac"}
+    assert rag.match_policy_names("자취하는데 돈 지원", ps) == set()
+
+
+def test_select_evidence():
+    rs = [{"key": "a", "distance": 0.7}, {"key": "b", "distance": 0.3}, {"key": "c", "distance": 0.5}, {"key": "d"}]
+    assert [r["key"] for r in rag.select_evidence(rs, 0.6)] == ["b", "c"]
+    assert rag.select_evidence(rs, 0.1) == []
+
+
+# ---------- 프롬프트 · 출처 번호 ----------
+def test_build_prompt_marks_closed():
+    ev = [{"metadata": {"policyId": "p1", "text": "[청년수당] 지원 대상\n만 19~34세"}}]
+    by_id = {"p1": {"name": "서울시 청년수당", "agency": "서울시", "deadline": "2026-05-29", "period": "2026.5.27~5.29"}}
+    p = rag.build_prompt("청년수당 받을 수 있어?", ev, by_id, date(2026, 12, 2), "만 27세")
+    assert "[1] 정책: 서울시 청년수당" in p and "모집 상태: 마감" in p and "만 27세" in p and "[질문]" in p
+
+
+def test_citations():
+    a = "월세를 지원해요 [1]. 이사비도 있어요 [2, 3]. 잘못된 번호 [9]. 다시 [1]."
+    assert rag.cited_numbers(a, 3) == [1, 2, 3]
+    assert "[9]" not in rag.strip_bad_citations(a, 3)
+    assert "[2, 3]" in rag.strip_bad_citations(a, 3)
+    assert rag.strip_bad_citations("내용 [2, 7]", 3) == "내용 [2]"
+    assert rag.is_not_found("등록된 공고에서 근거를 찾지 못했어요.")
+    assert not rag.is_not_found("월세 지원이 있어요 [1]. " * 5)
 
 
 if __name__ == "__main__":
-    test_deadline_status()
-    test_chat_uses_same_deadline_rule()
-    test_chat_rejects_bad_body()
-    test_mask_pii()
-    print("ok")
+    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
+    for t in tests:
+        t()
+    print(f"ok ({len(tests)} tests, {len(DOCS)} docs)")

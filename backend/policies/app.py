@@ -1,7 +1,8 @@
 """GET /health, GET /policies
 
 /health   : 배포 확인용. 리전·시각·정책 테이블 연결 상태를 돌려준다.
-/policies : DynamoDB 정책 목록과 신청 기간 상태(모집 중 / 마감 임박 / 마감)를 돌려준다.
+/policies : DynamoDB 정책 목록과 신청 기간 상태(모집 중 / 마감 임박 / 마감 / 상시)를 돌려준다.
+            정책 목록은 문서 처리 Lambda(ingest)가 문서를 적재할 때 채운다.
 """
 import json
 import os
@@ -55,5 +56,7 @@ def handler(event, context):
     items = TABLE.scan().get("Items", [])
     for it in items:
         it["status"] = deadline_status(it.get("deadline"), today)
-    items.sort(key=lambda x: x.get("deadline") or "9999-12-31")
+    # 신청할 수 있는 것부터: 마감 임박 → 모집 중 → 상시 → 마감(최근 마감 먼저)
+    order = {"마감 임박": 0, "모집 중": 1, "상시": 2, "마감": 3}
+    items.sort(key=lambda x: (order[x["status"]], x.get("category", ""), x.get("name", "")))
     return _resp(200, {"count": len(items), "policies": items})
