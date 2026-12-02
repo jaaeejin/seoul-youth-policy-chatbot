@@ -9,6 +9,7 @@ deadline:
 period: 해당 없음 (안내 문서)
 ageMin: 0
 ageMax: 99
+keywords: 중위소득, 소득 기준, 건강보험료, 무주택, 세대주, 만 나이, 중복 지원
 targets: 학생, 취업준비생, 직장인
 url: https://youth.seoul.go.kr
 guideUrl: https://youth.seoul.go.kr

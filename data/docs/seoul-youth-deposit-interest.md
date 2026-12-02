@@ -9,6 +9,7 @@ deadline:
 period: 상시 (서울주거포털 공고 확인)
 ageMin: 19
 ageMax: 39
+keywords: 전세 대출, 보증금 대출, 전세자금, 대출 이자, 이자 지원, 목돈
 targets: 취업준비생, 직장인
 url: https://youth.seoul.go.kr/infoData/plcyInfo/view.do?plcyBizId=20261021005400214211
 guideUrl: https://youth.seoul.go.kr/content.do?key=2310100047

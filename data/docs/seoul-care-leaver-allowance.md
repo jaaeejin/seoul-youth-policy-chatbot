@@ -9,6 +9,7 @@ deadline:
 period: 상시
 ageMin: 15
 ageMax: 24
+keywords: 보호종료, 보육원 퇴소, 시설 퇴소, 자립, 가정위탁, 생활비
 targets: 학생, 취업준비생, 직장인
 url: https://youth.seoul.go.kr/infoData/plcyInfo/view.do?plcyBizId=20261023005400214281
 guideUrl: https://youth.seoul.go.kr/content.do?key=2310100063

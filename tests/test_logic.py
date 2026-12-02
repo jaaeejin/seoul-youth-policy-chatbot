@@ -87,6 +87,14 @@ def test_all_docs_parse_and_chunk():
             assert len(json.dumps(small, ensure_ascii=False).encode()) < 2048
 
 
+def test_keywords_only_in_embedding_text():
+    meta, body = docparse.parse_doc((ROOT / "data" / "docs" / "seoul-youth-rent-2026.md").read_text(encoding="utf-8"))
+    assert "자취" in meta["keywords"]
+    for c in docparse.make_chunks(meta, body):
+        assert "관련 말: " in c["embedText"] and "자취" in c["embedText"]
+        assert "관련 말" not in c["text"]
+
+
 def test_long_section_is_cut_with_overlap():
     meta = {"policyId": "x-test", "name": "테스트"}
     body = "## 긴 항목\n" + "\n".join(f"{i:03d} " + "가" * 60 for i in range(30))

@@ -9,6 +9,7 @@ deadline: 2026-05-29
 period: 2026.5.27 10:00~5.29 16:00
 ageMin: 19
 ageMax: 34
+keywords: 구직, 취업 준비, 취준생, 백수, 용돈, 생활비, 수당, 미취업
 targets: 취업준비생
 url: https://youth.seoul.go.kr/infoData/plcyInfo/view.do?plcyBizId=20261018005400213994
 guideUrl: https://youth.seoul.go.kr/youthConts.do?key=2310100061

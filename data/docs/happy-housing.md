@@ -9,6 +9,7 @@ deadline:
 period: 각 기관 모집공고에 따름
 ageMin: 19
 ageMax: 39
+keywords: 임대주택, 공공임대, 청약, 신혼부부, 대학생 주택, 저렴한 집
 targets: 학생, 취업준비생, 직장인
 url: https://youth.seoul.go.kr/content.do?key=2310100035
 guideUrl: https://youth.seoul.go.kr/content.do?key=2310100035

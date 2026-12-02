@@ -9,6 +9,7 @@ deadline: 2026-12-31
 period: 2025.12.22 10:00~ 예산 소진 시까지
 ageMin: 21
 ageMax: 24
+keywords: 공연, 전시, 뮤지컬, 연극, 문화생활, 문화비, 티켓
 targets: 학생, 취업준비생, 직장인
 url: https://youth.seoul.go.kr/infoData/plcyInfo/view.do?plcyBizId=20261023005400214275
 guideUrl: https://youth.seoul.go.kr/youthConts.do?key=2310200023

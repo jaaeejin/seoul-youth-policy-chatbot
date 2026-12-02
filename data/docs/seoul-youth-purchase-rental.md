@@ -9,6 +9,7 @@ deadline:
 period: 각 기관 모집공고에 따름
 ageMin: 19
 ageMax: 39
+keywords: 임대주택, SH, LH, 저렴한 집, 공공임대, 청년주택
 targets: 학생, 취업준비생, 직장인
 url: https://youth.seoul.go.kr/infoData/plcyInfo/view.do?plcyBizId=20261021005400214213
 guideUrl: https://youth.seoul.go.kr/content.do?key=2310100037

@@ -9,6 +9,7 @@ deadline: 2026-12-31
 period: 2026.3.1~12.31 (참여기간 2026.5~12월)
 ageMin: 18
 ageMax: 34
+keywords: 인턴, 일경험, 취업 준비, 직무 교육, 첫 직장, 사회초년생
 targets: 취업준비생
 url: https://youth.seoul.go.kr/infoData/plcyInfo/view.do?plcyBizId=20261018005400213991
 guideUrl: https://youth.seoul.go.kr/content.do?key=2310100012

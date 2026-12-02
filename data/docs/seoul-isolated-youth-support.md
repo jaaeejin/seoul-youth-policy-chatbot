@@ -9,6 +9,7 @@ deadline:
 period: 상시 신청 (청년몽땅정보통)
 ageMin: 19
 ageMax: 39
+keywords: 고립, 은둔, 외로움, 집 밖에 안 나감, 사회 복귀, 히키코모리
 targets: 학생, 취업준비생, 직장인
 url: https://youth.seoul.go.kr/youthConts.do?key=2310100062
 guideUrl: https://youth.seoul.go.kr/youthConts.do?key=2310100062

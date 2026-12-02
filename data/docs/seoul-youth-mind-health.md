@@ -9,6 +9,7 @@ deadline: 2026-09-15
 period: 2026년 4차 2026.9.10 17:00~9.15 17:00 (연 4회 모집)
 ageMin: 19
 ageMax: 39
+keywords: 우울, 불안, 스트레스, 심리 상담, 마음 상담, 정신건강, 힘들다, 번아웃
 targets: 학생, 취업준비생, 직장인
 url: https://youth.seoul.go.kr/infoData/plcyInfo/view.do?plcyBizId=20261021005400214192
 guideUrl: https://youth.seoul.go.kr/youthConts.do?key=2310100076

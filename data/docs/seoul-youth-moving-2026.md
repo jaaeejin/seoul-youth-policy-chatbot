@@ -9,6 +9,7 @@ deadline: 2026-08-31
 period: 하반기 2026.8.18 10:00~8.31 18:00
 ageMin: 19
 ageMax: 39
+keywords: 이사, 이삿짐, 이사비용, 복비, 중개수수료, 부동산 수수료, 전입
 targets: 학생, 취업준비생, 직장인
 url: https://youth.seoul.go.kr/infoData/plcyInfo/view.do?plcyBizId=20260614005400213232
 guideUrl: https://youth.seoul.go.kr/youthConts.do?key=2310100044

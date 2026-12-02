@@ -9,6 +9,7 @@ deadline: 2026-12-31
 period: 2026.1.1~12.31 (주택별 모집공고)
 ageMin: 19
 ageMax: 39
+keywords: 역세권 청년주택, 임대주택, 청년주택, 공공임대, 민간임대, 싸게 살 집
 targets: 학생, 취업준비생, 직장인
 url: https://youth.seoul.go.kr/infoData/plcyInfo/view.do?plcyBizId=20261021005400214219
 guideUrl: https://youth.seoul.go.kr/content.do?key=2310100033

@@ -9,6 +9,7 @@ deadline: 2026-05-31
 period: 매년 5월 중
 ageMin: 15
 ageMax: 39
+keywords: 적금, 저축, 목돈 모으기, 통장, 자산 형성, 정부 지원 저축, 저소득
 targets: 직장인
 url: https://youth.seoul.go.kr/content.do?key=2310100070
 guideUrl: https://youth.seoul.go.kr/content.do?key=2310100070

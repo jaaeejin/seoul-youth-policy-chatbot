@@ -9,6 +9,7 @@ deadline: 2026-12-31
 period: 2026.1.1~12.31
 ageMin: 19
 ageMax: 39
+keywords: 집 구하기, 첫 자취, 계약 도움, 부동산 동행, 집보기, 전세사기 예방
 targets: 학생, 취업준비생, 직장인
 url: https://youth.seoul.go.kr/infoData/plcyInfo/view.do?plcyBizId=20261021005400214222
 guideUrl: https://youth.seoul.go.kr/infoData/plcyInfo/view.do?plcyBizId=20261021005400214222

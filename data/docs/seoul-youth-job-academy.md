@@ -9,6 +9,7 @@ deadline: 2026-12-31
 period: 2026.1.1~12.31 (교육기관별 모집)
 ageMin: 15
 ageMax: 39
+keywords: 코딩, 개발자, AI 교육, 국비 교육, 무료 교육, 직업훈련, IT 취업
 targets: 학생, 취업준비생
 url: https://youth.seoul.go.kr/infoData/plcyInfo/view.do?plcyBizId=20261018005400213990
 guideUrl: https://youth.seoul.go.kr/content.do?key=2310200021

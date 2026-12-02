@@ -9,6 +9,7 @@ deadline: 2026-09-15
 period: 2026년 제2회 2026.8.3 10:00~9.15 18:00 (반기마다 신청)
 ageMin: 0
 ageMax: 99
+keywords: 학자금, 학자금 대출, 장학재단, 대출 이자, 대학생 대출, 등록금
 targets: 학생, 취업준비생, 직장인
 url: https://youth.seoul.go.kr/youthConts.do?key=2310100074
 guideUrl: https://youth.seoul.go.kr/youthConts.do?key=2310100074

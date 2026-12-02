@@ -9,6 +9,7 @@ deadline:
 period: 2024.3.4~ 계속 (상시)
 ageMin: 0
 ageMax: 99
+keywords: 전세사기, 깡통전세, 보증보험, HUG, 보증료 환급, 전세금 못 돌려받음
 targets: 학생, 취업준비생, 직장인
 url: https://youth.seoul.go.kr/youthConts.do?key=2310100045
 guideUrl: https://youth.seoul.go.kr/youthConts.do?key=2310100045

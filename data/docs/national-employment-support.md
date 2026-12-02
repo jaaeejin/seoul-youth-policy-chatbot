@@ -9,6 +9,7 @@ deadline:
 period: 상시
 ageMin: 15
 ageMax: 69
+keywords: 구직, 취업 준비, 취준생, 실업, 구직촉진수당, 취업 지원, 고용센터
 targets: 취업준비생
 url: https://youth.seoul.go.kr/content.do?key=2310100017
 guideUrl: https://youth.seoul.go.kr/content.do?key=2310100017

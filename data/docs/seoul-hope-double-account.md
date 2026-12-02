@@ -9,6 +9,7 @@ deadline: 2026-06-19
 period: 2026.6.8~6.19 18:00
 ageMin: 18
 ageMax: 34
+keywords: 적금, 저축, 목돈 모으기, 통장, 자산 형성, 매칭 저축, 월급
 targets: 직장인
 url: https://youth.seoul.go.kr/infoData/plcyInfo/view.do?plcyBizId=20261021005400214205
 guideUrl: https://youth.seoul.go.kr/content.do?key=2310100069

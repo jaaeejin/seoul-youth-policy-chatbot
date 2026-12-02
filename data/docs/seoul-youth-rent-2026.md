@@ -9,6 +9,7 @@ deadline: 2026-12-31
 period: 2026.1.1~12.31 (사업신청기간, 실제 접수는 차수별 공고)
 ageMin: 19
 ageMax: 39
+keywords: 자취, 원룸, 혼자 살기, 월세 부담, 월세 보조, 집세, 주거비
 targets: 학생, 취업준비생, 직장인
 url: https://youth.seoul.go.kr/infoData/plcyInfo/view.do?plcyBizId=20261021005400214208
 guideUrl: https://youth.seoul.go.kr/content.do?key=2310100046

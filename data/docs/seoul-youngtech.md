@@ -9,6 +9,7 @@ deadline: 2026-11-30
 period: 2026.3.1~11.30
 ageMin: 19
 ageMax: 39
+keywords: 재테크, 돈 관리, 재무 상담, 금융 교육, 투자 공부, 빚 관리, 신용
 targets: 학생, 취업준비생, 직장인
 url: https://youth.seoul.go.kr/infoData/plcyInfo/view.do?plcyBizId=20261021005400214202
 guideUrl: https://youth.seoul.go.kr/youngtech

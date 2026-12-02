@@ -9,6 +9,7 @@ deadline:
 period: 청년 1순위 수시 모집
 ageMin: 19
 ageMax: 39
+keywords: 전세, 대학생 전세, LH, 싸게 전세, 전셋집 구하기
 targets: 학생, 취업준비생
 url: https://youth.seoul.go.kr/content.do?key=2310100034
 guideUrl: https://youth.seoul.go.kr/content.do?key=2310100034

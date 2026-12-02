@@ -12,7 +12,7 @@
 """
 import re
 
-LIST_KEYS = {"targets", "aliases"}
+LIST_KEYS = {"targets", "aliases", "keywords"}
 INT_KEYS = {"year", "ageMin", "ageMax"}
 REQUIRED = ("policyId", "name", "agency", "category", "url")
 
@@ -103,15 +103,20 @@ def make_chunks(meta: dict, body: str, max_chars=MAX_CHARS, overlap=OVERLAP, min
         else:
             merged.append((title, text))
 
+    # 임베딩에만 '관련 말'(사용자가 실제로 쓰는 말: 자취, 우울 등)을 덧붙인다.
+    # 공고문 말투와 질문 말투가 달라 검색 거리가 멀어지는 것을 줄이기 위함. 화면 · 모델에는 원문만 쓴다
+    kw = ", ".join(meta.get("keywords") or [])
     chunks = []
     for title, text in merged:
         for piece in _cut(text, max_chars, overlap):
             n = len(chunks)
+            text_out = f"[{meta['name']}] {title}\n{piece.strip()}"
             chunks.append({
                 "key": f"{meta['policyId']}#{n:03d}",
                 "chunkNo": n,
                 "section": title,
-                "text": f"[{meta['name']}] {title}\n{piece.strip()}",
+                "text": text_out,
+                "embedText": f"{text_out}\n관련 말: {kw}" if kw else text_out,
             })
     return chunks
 

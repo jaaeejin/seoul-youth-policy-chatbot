@@ -56,7 +56,7 @@ def ingest_object(bucket: str, key: str):
     for c in chunks:
         vectors.append({
             "key": c["key"],
-            "data": {"float32": embed(c["text"])},
+            "data": {"float32": embed(c["embedText"])},
             # 필터에 쓰는 값은 작게(인덱스 필터 메타데이터 2KB 제한), 원문은 필터에 안 쓰는 text 키로
             "metadata": {
                 "policyId": pid,
