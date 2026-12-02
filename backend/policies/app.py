@@ -22,11 +22,19 @@ def _resp(status, body):
     }
 
 
-def deadline_status(deadline: str | None, today: date) -> str:
-    """신청 마감일로 모집 상태를 정한다. 마감일이 없으면 상시."""
+def deadline_status(deadline, today: date, period=None) -> str:
+    """신청 마감일로 모집 상태를 정한다 (policies 함수와 chat 함수가 같은 규칙을 쓴다).
+
+    마감일이 없으면 신청 기간 설명(period)을 보고 상시 / 수시 공고(공고가 날 때마다 모집) / 안내(안내 문서)로 나눈다.
+    """
     if not deadline:
+        p = period or ""
+        if "해당 없음" in p:
+            return "안내"
+        if "상시" not in p and ("공고" in p or "수시" in p):
+            return "수시 공고"
         return "상시"
-    d = date.fromisoformat(deadline)
+    d = date.fromisoformat(str(deadline))
     if d < today:
         return "마감"
     if (d - today).days <= 7:
@@ -55,8 +63,8 @@ def handler(event, context):
 
     items = TABLE.scan().get("Items", [])
     for it in items:
-        it["status"] = deadline_status(it.get("deadline"), today)
-    # 신청할 수 있는 것부터: 마감 임박 → 모집 중 → 상시 → 마감(최근 마감 먼저)
-    order = {"마감 임박": 0, "모집 중": 1, "상시": 2, "마감": 3}
+        it["status"] = deadline_status(it.get("deadline"), today, it.get("period"))
+    # 신청할 수 있는 것부터: 마감 임박 → 모집 중 → 상시 → 수시 공고 → 안내 → 마감
+    order = {"마감 임박": 0, "모집 중": 1, "상시": 2, "수시 공고": 3, "안내": 4, "마감": 5}
     items.sort(key=lambda x: (order[x["status"]], x.get("category", ""), x.get("name", "")))
     return _resp(200, {"count": len(items), "policies": items})

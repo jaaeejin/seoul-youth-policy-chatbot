@@ -73,9 +73,9 @@ def embed(text: str):
     return json.loads(res["body"].read())["embedding"]
 
 
-def search(vector, flt):
+def search(vector, flt, top_k=None):
     kwargs = dict(vectorBucketName=VECTOR_BUCKET, indexName=VECTOR_INDEX, queryVector={"float32": vector},
-                  topK=TOP_K, returnMetadata=True, returnDistance=True)
+                  topK=top_k or TOP_K, returnMetadata=True, returnDistance=True)
     if flt:
         kwargs["filter"] = flt
     return s3v.query_vectors(**kwargs).get("vectors", [])
@@ -105,7 +105,7 @@ def source_card(no, ev, policies_by_id, today):
         "excerpt": meta.get("text", "").split("\n", 1)[-1][:160],
         "deadline": p.get("deadline"),
         "period": p.get("period"),
-        "status": rag.deadline_status(p.get("deadline"), today),
+        "status": rag.deadline_status(p.get("deadline"), today, p.get("period")),
         "url": p.get("url"),
         "applyUrl": p.get("applyUrl"),
         "distance": round(ev.get("distance", 0), 4),
@@ -128,7 +128,13 @@ def chat(body):
     if named and not results:             # 이름으로 좁혔는데 조건에 막혀 아무것도 없으면 이름 조건만 풀어 다시 찾는다
         flt = rag.build_filter(req["age"], req["target"], req["openOnly"], today)
         results = search(vector, flt)
-    evidence = rag.select_evidence(results, MAX_DISTANCE, keep=TOP_K)
+    # 키워드 보조 검색: 질문에 정책의 '관련 말'(취준생, 우울 등)이 있으면 그 정책들 안에서 한 번 더 찾아 합친다.
+    # 벡터 검색만으로는 상위 5개 밖으로 밀리는 정책(예: '취업 준비' 질문의 청년수당)을 놓치지 않기 위함
+    kw_hits = set() if named else rag.match_policy_keywords(masked, policies)
+    if kw_hits:
+        kw_flt = rag.build_filter(req["age"], req["target"], req["openOnly"], today, kw_hits)
+        results = rag.merge_results(results, search(vector, kw_flt, top_k=3))
+    evidence = rag.select_evidence(results, MAX_DISTANCE, keep=TOP_K + 2)
 
     usage, cited = {}, []
     if not evidence:
@@ -148,7 +154,7 @@ def chat(body):
             sources = []
         else:
             # 답변에 붙은 번호의 조각만 출처로 보여 준다. 번호를 하나도 안 붙였으면 검색 상위 조각을 보여 준다
-            nums = cited or list(range(1, min(3, len(evidence)) + 1))
+            nums = sorted(cited) or list(range(1, min(3, len(evidence)) + 1))
             sources = [source_card(n, evidence[n - 1], by_id, today) for n in nums]
             # 모델이 '지난 공고'라고 알리지 않아도, 마감된 공고를 근거로 썼으면 코드에서 반드시 덧붙인다
             answer = rag.add_closed_notice(answer, sources)
@@ -168,7 +174,7 @@ def chat(body):
         "expiresAt": int(time.time()) + TTL_DAYS * 86400,
     })
     print(json.dumps({"chat": {"logId": log_id, "retrieved": len(results), "evidence": len(evidence),
-                               "cited": cited, "named": sorted(named), "latencyMs": latency_ms,
+                               "cited": cited, "named": sorted(named), "keywordHits": sorted(kw_hits), "latencyMs": latency_ms,
                                "usage": usage}}, ensure_ascii=False))
 
     return {

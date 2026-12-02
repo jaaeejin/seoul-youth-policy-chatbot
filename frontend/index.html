@@ -141,7 +141,7 @@
     "전세보증금 반환보증 보증료 돌려받으려면?",
     "요즘 우울해서 상담받고 싶어",
   ];
-  const BADGE = { "모집 중":"b-open", "마감 임박":"b-soon", "마감":"b-closed", "상시":"b-always" };
+  const BADGE = { "모집 중":"b-open", "마감 임박":"b-soon", "마감":"b-closed", "상시":"b-always", "수시 공고":"b-always", "안내":"b-closed" };
   const badge = (st) => `<span class="badge ${BADGE[st] || "b-always"}">${st === "마감" ? "지난 공고" : esc(st)}</span>`;
   let turn = 0;
 

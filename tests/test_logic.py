@@ -169,6 +169,27 @@ def test_match_policy_names():
     assert rag.match_policy_names("자취하는데 돈 지원", ps) == set()
 
 
+def test_status_without_deadline():
+    today = date(2026, 12, 2)
+    for mod in (policies, rag):
+        assert mod.deadline_status(None, today, "상시") == "상시"
+        assert mod.deadline_status(None, today, "상시 (서울주거포털 공고 확인)") == "상시"
+        assert mod.deadline_status(None, today, "각 기관 모집공고에 따름") == "수시 공고"
+        assert mod.deadline_status(None, today, "청년 1순위 수시 모집") == "수시 공고"
+        assert mod.deadline_status(None, today, "해당 없음 (안내 문서)") == "안내"
+
+
+def test_match_policy_keywords_and_merge():
+    ps = [{"policyId": "allow", "keywords": ["취업 준비", "취준생", "미취업"]},
+          {"policyId": "kuk", "keywords": ["취업 준비", "구직"]},
+          {"policyId": "mind", "keywords": ["우울", "불안"]}]
+    assert rag.match_policy_keywords("취업 준비 중인데 받을 수 있는 지원", ps) == {"allow", "kuk"}
+    assert rag.match_policy_keywords("요즘 우울해서", ps) == {"mind"}
+    assert rag.match_policy_keywords("날씨 어때", ps) == set()
+    merged = rag.merge_results([{"key": "a"}, {"key": "b"}], [{"key": "b"}, {"key": "c"}])
+    assert [r["key"] for r in merged] == ["a", "b", "c"]
+
+
 def test_select_evidence():
     rs = [{"key": "a", "distance": 0.7}, {"key": "b", "distance": 0.3}, {"key": "c", "distance": 0.5}, {"key": "d"}]
     assert [r["key"] for r in rag.select_evidence(rs, 0.6)] == ["b", "c"]
