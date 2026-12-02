@@ -144,7 +144,7 @@ def chat(body):
 
     usage, cited = {}, []
     if not evidence:
-        answer = rag.NOT_FOUND + " 청년몽땅정보통(youth.seoul.go.kr)이나 다산콜센터 120에 문의해 주세요."
+        answer = rag.NOT_FOUND_FULL
         sources = []
     else:
         conditions = ", ".join(x for x in [
@@ -156,8 +156,8 @@ def chat(body):
         answer, usage = generate(prompt)
         answer = rag.polish_answer(rag.strip_bad_citations(answer, len(evidence)))
         cited = rag.cited_numbers(answer, len(evidence))
-        if rag.is_not_found(answer):
-            sources = []
+        if rag.is_not_found(answer):      # 모델이 근거 없음으로 판단한 경우도 같은 안내 문구로
+            answer, sources = rag.NOT_FOUND_FULL, []
         else:
             # 답변에 붙은 번호의 조각만 출처로 보여 준다. 번호를 하나도 안 붙였으면 검색 상위 조각을 보여 준다
             nums = sorted(cited) or list(range(1, min(3, len(evidence)) + 1))

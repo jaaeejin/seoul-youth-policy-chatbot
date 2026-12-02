@@ -9,6 +9,7 @@ from datetime import date
 
 TARGETS = ("학생", "취업준비생", "직장인")
 NOT_FOUND = "등록된 공고에서 근거를 찾지 못했어요."
+NOT_FOUND_FULL = NOT_FOUND + " 청년몽땅정보통(youth.seoul.go.kr)이나 다산콜센터 120에 문의해 주세요."
 
 PII_PATTERNS = [
     (re.compile(r"\d{6}\s*-\s*[1-4]\d{6}"), "[주민번호]"),
