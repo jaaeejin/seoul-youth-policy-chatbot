@@ -185,6 +185,19 @@ def test_citations():
     assert not rag.is_not_found("월세 지원이 있어요 [1]. " * 5)
 
 
+# ---------- 배포 스크립트 ----------
+def test_deploy_script_steps():
+    """3주차 배포에서 문서 업로드 단계가 빠진 채 배포된 일을 다시 막는 검사."""
+    sh = (ROOT / "scripts" / "deploy.sh").read_bytes()
+    assert b"\r\n" not in sh, "deploy.sh는 LF 줄바꿈이어야 CloudShell에서 돈다"
+    text = sh.decode("utf-8")
+    for step in ["sync_policies.py", "raw/docs/", "wait_ingest.py", "show_answer.py", "create-invalidation"]:
+        assert step in text, f"deploy.sh에 {step} 단계가 없음"
+    import re as _re
+    for script in set(_re.findall(r"scripts/(\w+\.(?:py|sh))", text)):
+        assert (ROOT / "scripts" / script).exists(), f"없는 스크립트: {script}"
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

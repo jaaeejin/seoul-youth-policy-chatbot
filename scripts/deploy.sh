@@ -68,6 +68,14 @@ fi
 aws s3vectors get-index --vector-bucket-name "$VBUCKET" --index-name "$VINDEX" --region "$REGION" \
   --query 'index.{index:indexName,dimension:dimension,metric:distanceMetric}' --output text
 
+echo "== 5-1. 정책 문서 올리기 → s3://${DOCS_BUCKET}/raw/docs/ (올라가면 문서 처리 Lambda가 자동 실행)"
+STARTED="$(TZ=Asia/Seoul date +%Y-%m-%dT%H:%M:%S)"
+# 문서에서 빠진 정책(2주차 예시 포함)을 정책 목록 · 벡터 인덱스에서 정리
+python3 scripts/sync_policies.py "$TABLE" data/docs "$VBUCKET" "$VINDEX" "$REGION"
+aws s3 cp data/docs/ "s3://${DOCS_BUCKET}/raw/docs/" --recursive --exclude "*" --include "*.md" \
+  --content-type "text/markdown; charset=utf-8" >/dev/null
+python3 scripts/wait_ingest.py "$TABLE" data/docs "$STARTED" "$REGION"
+
 echo "== 6. 웹 화면 올리기 → ${WEB_BUCKET}"
 printf 'window.APP_CONFIG = { apiUrl: "%s" };\n' "$API_URL" > /tmp/config.js
 aws s3 cp frontend/index.html "s3://${WEB_BUCKET}/index.html" --content-type "text/html; charset=utf-8" >/dev/null
@@ -81,4 +89,4 @@ echo
 echo "== 7. 동작 확인"
 curl -s "${API_URL}/health"; echo
 curl -s -X POST "${API_URL}/chat" -H 'content-type: application/json' \
-  -d '{"question":"자취 시작하는데 월세 지원 있어? 내 번호는 010-1234-5678"}'; echo
+  -d '{"question":"자취 시작하는데 월세 지원 있어? 내 번호는 010-1234-5678"}' | python3 scripts/show_answer.py
