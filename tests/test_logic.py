@@ -173,6 +173,12 @@ def test_select_evidence():
     rs = [{"key": "a", "distance": 0.7}, {"key": "b", "distance": 0.3}, {"key": "c", "distance": 0.5}, {"key": "d"}]
     assert [r["key"] for r in rag.select_evidence(rs, 0.6)] == ["b", "c"]
     assert rag.select_evidence(rs, 0.1) == []
+    # 3주차에 실제로 잰 거리: '우울해서 상담' 1등 0.784 + 비슷한 조각, '날씨' 1등 0.867
+    mind = [{"key": "m0", "distance": 0.784}, {"key": "m2", "distance": 0.837}, {"key": "m1", "distance": 0.849},
+            {"key": "x", "distance": 0.88}]
+    assert [r["key"] for r in rag.select_evidence(mind, 0.8)] == ["m0", "m2", "m1"]
+    weather = [{"key": "w", "distance": 0.867}, {"key": "w2", "distance": 0.868}]
+    assert rag.select_evidence(weather, 0.8) == []
 
 
 # ---------- 프롬프트 · 출처 번호 ----------

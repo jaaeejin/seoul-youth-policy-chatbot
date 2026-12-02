@@ -107,11 +107,18 @@ def match_policy_names(question: str, policies) -> set:
     return hits
 
 
-def select_evidence(results, max_distance: float, keep: int = 5):
-    """거리(코사인 거리, 작을수록 비슷함)가 기준 이하인 조각만 남긴다."""
-    good = [r for r in results if r.get("distance") is not None and r["distance"] <= max_distance]
-    good.sort(key=lambda r: r["distance"])
-    return good[:keep]
+def select_evidence(results, max_distance: float, keep: int = 5, margin: float = 0.07):
+    """근거로 쓸 조각을 고른다. 거리는 코사인 거리(작을수록 비슷함).
+
+    - 가장 가까운 조각이 max_distance보다 멀면 근거 없음 → 빈 목록 (모델을 부르지 않음)
+    - 그 밖에는 max_distance 이하 조각과, 가장 가까운 조각과 margin 이내로 비슷한 조각을 남긴다
+      (구어 질문은 관련 조각도 거리가 0.78~0.85로 멀게 나와, 1등과 비슷한 조각까지 함께 쓰기 위함)
+    """
+    scored = sorted((r for r in results if r.get("distance") is not None), key=lambda r: r["distance"])
+    if not scored or scored[0]["distance"] > max_distance:
+        return []
+    limit = max(max_distance, scored[0]["distance"] + margin)
+    return [r for r in scored if r["distance"] <= limit][:keep]
 
 
 SYSTEM_PROMPT = """너는 서울 청년정책 안내 챗봇이다. 아래 규칙을 반드시 지킨다.

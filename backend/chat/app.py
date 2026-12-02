@@ -37,7 +37,7 @@ CHAT_MODEL_ID = os.environ.get("CHAT_MODEL_ID", "apac.amazon.nova-lite-v1:0")
 VECTOR_BUCKET = os.environ.get("VECTOR_BUCKET", "")
 VECTOR_INDEX = os.environ.get("VECTOR_INDEX", "policy-chunks")
 TOP_K = int(os.environ.get("TOP_K", "5"))
-MAX_DISTANCE = float(os.environ.get("MAX_DISTANCE", "0.6"))
+MAX_DISTANCE = float(os.environ.get("MAX_DISTANCE", "0.8"))
 NOTICE = "최종 자격은 공고 원문과 담당 기관에서 확인하세요."
 
 _cache = {"at": 0, "items": []}

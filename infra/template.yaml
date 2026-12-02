@@ -24,7 +24,7 @@ Parameters:
   # 검색 조각을 근거로 인정하는 최대 코사인 거리 (작을수록 엄격). 3주차 대표 질문으로 맞춘 값
   MaxDistance:
     Type: String
-    Default: "0.6"
+    Default: "0.8"
 
 Resources:
   # ---------- 문서 저장소 (raw/ · processed/) ----------
