@@ -160,6 +160,15 @@ def test_build_filter():
                           {"deadlineNum": {"$gte": 20261202}}, {"policyId": {"$in": ["a", "b"]}}]}
 
 
+def test_detect_category():
+    assert rag.detect_category("지금 신청할 수 있는 주거 지원만 알려줘") == "주거"
+    assert rag.detect_category("금융 지원 뭐 있어") == "금융"
+    assert rag.detect_category("주거랑 일자리 지원") is None
+    assert rag.detect_category("자취하는데 월세 지원") is None
+    f = rag.build_filter(open_only=True, today=date(2026, 12, 2), category="주거")
+    assert f == {"$and": [{"category": {"$eq": "주거"}}, {"deadlineNum": {"$gte": 20261202}}]}
+
+
 def test_match_policy_names():
     ps = [{"policyId": "allow", "name": "서울시 청년수당"}, {"policyId": "rent", "name": "서울시 청년월세 지원"},
           {"policyId": "sesac", "name": "서울시 청년취업사관학교 (SeSAC)"}]

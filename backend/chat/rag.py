@@ -79,9 +79,20 @@ def parse_request(body) -> dict:
     return {"question": q, "age": age, "target": target, "openOnly": open_only}
 
 
-def build_filter(age=None, target=None, open_only=False, today: date | None = None, policy_ids=None):
+CATEGORY_WORDS = {"주거": "주거", "금융": "금융", "일자리": "일자리"}
+
+
+def detect_category(question: str):
+    """질문에 분야 이름(주거 · 금융 · 일자리)이 그대로 있으면 그 분야를 돌려준다. 둘 이상이면 None."""
+    found = {cat for word, cat in CATEGORY_WORDS.items() if word in question}
+    return found.pop() if len(found) == 1 else None
+
+
+def build_filter(age=None, target=None, open_only=False, today: date | None = None, policy_ids=None, category=None):
     """검색 조건을 S3 Vectors 메타데이터 필터로 바꾼다. 조건이 없으면 None."""
     conds = []
+    if category:
+        conds.append({"category": {"$eq": category}})
     if age is not None:
         conds += [{"ageMin": {"$lte": age}}, {"ageMax": {"$gte": age}}]
     if target:

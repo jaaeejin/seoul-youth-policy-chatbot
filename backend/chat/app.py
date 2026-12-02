@@ -124,11 +124,13 @@ def chat(body):
     policies = load_policies()
     by_id = {p["policyId"]: p for p in policies}
     named = rag.match_policy_names(masked, policies)
-    flt = rag.build_filter(req["age"], req["target"], req["openOnly"], today, named or None)
+    # "주거 지원만 알려줘"처럼 분야 이름을 그대로 말하면 그 분야 안에서 찾는다 (정책 이름이 있으면 이름이 우선)
+    category = None if named else rag.detect_category(masked)
+    flt = rag.build_filter(req["age"], req["target"], req["openOnly"], today, named or None, category)
 
     vector = embed(rag.query_for_embedding(masked))
     results = search(vector, flt)
-    if named and not results:             # 이름으로 좁혔는데 조건에 막혀 아무것도 없으면 이름 조건만 풀어 다시 찾는다
+    if (named or category) and not results:   # 이름 · 분야로 좁혔는데 아무것도 없으면 그 조건만 풀어 다시 찾는다
         flt = rag.build_filter(req["age"], req["target"], req["openOnly"], today)
         results = search(vector, flt)
     # 키워드 보조 검색: 질문에 정책의 '관련 말'(취준생, 우울 등)이 있으면 그 정책들 안에서 한 번 더 찾아 합친다.
