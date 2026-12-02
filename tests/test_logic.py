@@ -220,6 +220,20 @@ def test_citations():
     assert not rag.is_not_found("월세 지원이 있어요 [1]. " * 5)
 
 
+def test_polish_answer():
+    # 3주차 실제 답변에 나온 문장들
+    a = ("- 나이: 21~24세 청년, 2023~2025년에 이미 선정된 사람은 신청할 수 없다.\n"
+         "- 소득: 피부양자이면 부양자 건강보험료로 판단한다. [2]\n"
+         "[서울시 희망두배 청년통장]은 저축한 금액만큼 적립해 주는 지원이에요 [3].\n"
+         "온라인으로 신청할 수 있습니다.\n"
+         "지원을 받을 수 있다면 좋겠어요.")
+    out = rag.polish_answer(a)
+    assert "신청할 수 없어요." in out and "판단해요. [2]" in out
+    assert "서울시 희망두배 청년통장은" in out and "[3]" in out
+    assert "신청할 수 있어요." in out
+    assert "있다면" in out          # 문장 끝이 아니면 바꾸지 않음
+
+
 def test_closed_notice_added_once():
     srcs = [{"no": 1, "name": "서울시 청년수당", "status": "마감", "period": "2026.5.27~5.29"},
             {"no": 2, "name": "서울시 청년수당", "status": "마감", "period": "2026.5.27~5.29"},

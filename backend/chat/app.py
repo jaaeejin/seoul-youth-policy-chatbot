@@ -131,9 +131,9 @@ def chat(body):
     # 키워드 보조 검색: 질문에 정책의 '관련 말'(취준생, 우울 등)이 있으면 그 정책들 안에서 한 번 더 찾아 합친다.
     # 벡터 검색만으로는 상위 5개 밖으로 밀리는 정책(예: '취업 준비' 질문의 청년수당)을 놓치지 않기 위함
     kw_hits = set() if named else rag.match_policy_keywords(masked, policies)
-    if kw_hits:
-        kw_flt = rag.build_filter(req["age"], req["target"], req["openOnly"], today, kw_hits)
-        results = rag.merge_results(results, search(vector, kw_flt, top_k=3))
+    for pid in sorted(kw_hits):      # 정책마다 가장 가까운 조각 1개씩 (한데 묶어 찾으면 가까운 정책이 자리를 다 차지함)
+        kw_flt = rag.build_filter(req["age"], req["target"], req["openOnly"], today, {pid})
+        results = rag.merge_results(results, search(vector, kw_flt, top_k=1))
     evidence = rag.select_evidence(results, MAX_DISTANCE, keep=TOP_K + 2)
 
     usage, cited = {}, []
@@ -148,7 +148,7 @@ def chat(body):
         ] if x)
         prompt = rag.build_prompt(masked, evidence, by_id, today, conditions)
         answer, usage = generate(prompt)
-        answer = rag.strip_bad_citations(answer, len(evidence))
+        answer = rag.polish_answer(rag.strip_bad_citations(answer, len(evidence)))
         cited = rag.cited_numbers(answer, len(evidence))
         if rag.is_not_found(answer):
             sources = []
