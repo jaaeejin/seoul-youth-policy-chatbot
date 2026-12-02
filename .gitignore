@@ -7,4 +7,4 @@ __pycache__/
 /tmp/
 packaged.yaml
 .DS_Store
-docs/
+/docs/

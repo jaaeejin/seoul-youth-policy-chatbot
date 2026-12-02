@@ -24,6 +24,9 @@ def main():
     table = boto3.resource("dynamodb", region_name=region).Table(table_name)
     s3v = boto3.client("s3vectors", region_name=region)
     keep = doc_ids(folder)
+    if not keep:
+        # 문서 폴더가 비었거나 잘못된 경로면 정책 전체를 지우게 되므로 멈춘다
+        sys.exit(f"{folder}에서 문서를 찾지 못해 정리를 멈춥니다.")
     items = table.scan(ProjectionExpression="policyId, chunkCount").get("Items", [])
     removed = []
     for it in items:

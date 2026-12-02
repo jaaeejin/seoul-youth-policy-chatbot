@@ -198,6 +198,16 @@ def test_deploy_script_steps():
         assert (ROOT / "scripts" / script).exists(), f"없는 스크립트: {script}"
 
 
+def test_docs_not_gitignored():
+    """.gitignore의 docs/ 규칙이 data/docs까지 막아 CloudShell에 문서가 안 올라간 일을 다시 막는 검사."""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "check-ignore", "-q", "data/docs/seoul-youth-rent-2026.md"], cwd=ROOT)
+    except FileNotFoundError:
+        return  # git이 없는 환경이면 건너뜀
+    assert r.returncode == 1, "data/docs가 .gitignore에 걸려 저장소에 안 올라감"
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:
