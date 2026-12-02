@@ -19,6 +19,13 @@ echo
 echo "## 벡터 인덱스 (S3 Vectors)"
 aws s3vectors get-index --vector-bucket-name "yp-chatbot-vectors-${ACCOUNT}" --index-name policy-chunks --region "$REGION" \
   --query 'index.[indexName,dimension,distanceMetric]' --output text 2>&1
+echo "vectors = $(aws s3vectors list-vectors --vector-bucket-name "yp-chatbot-vectors-${ACCOUNT}" --index-name policy-chunks \
+  --region "$REGION" --query 'length(vectors)' --output text 2>&1)"
+echo "policies(DynamoDB) = $(aws dynamodb scan --table-name yp-chatbot-dev-policies --select COUNT --region "$REGION" --query Count --output text)"
+echo
+echo "## Lambda 함수"
+aws lambda list-functions --region "$REGION" \
+  --query "Functions[?starts_with(FunctionName,'yp-chatbot-dev')].[FunctionName,Runtime,MemorySize,Timeout]" --output table
 echo
 echo "## Bedrock 모델 (이 프로젝트가 쓰는 임베딩 · 생성 모델)"
 aws bedrock list-foundation-models --region "$REGION" \
