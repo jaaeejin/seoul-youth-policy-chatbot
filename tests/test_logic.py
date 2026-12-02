@@ -236,6 +236,12 @@ def test_polish_answer():
     assert "**" not in out2 and "쓴다" not in out2 and "이하예요" in out2 and "공공임대주택이에요" in out2
 
 
+def test_excerpt():
+    t = "[서울시 청년월세 지원] 지원 대상\n- 나이: 만 19~39세\n- 거주: 서울\n[문의]\n콜센터"
+    assert rag.excerpt(t) == "나이: 만 19~39세 · 거주: 서울 · 콜센터"
+    assert rag.excerpt("[a] b\n" + "가" * 200).endswith("…")
+
+
 def test_trim_to_sentence():
     cut = "국민취업지원제도는 상시 신청할 수 있어요 [1].\n서울시 청년수당은 지난 공고예요. 다"
     assert rag.trim_to_sentence(cut) == "국민취업지원제도는 상시 신청할 수 있어요 [1].\n서울시 청년수당은 지난 공고예요."

@@ -105,7 +105,7 @@ def source_card(no, ev, policies_by_id, today):
         "agency": p.get("agency"),
         "year": p.get("year"),
         "section": meta.get("section"),
-        "excerpt": meta.get("text", "").split("\n", 1)[-1][:160],
+        "excerpt": rag.excerpt(meta.get("text", "")),
         "deadline": p.get("deadline"),
         "period": p.get("period"),
         "status": rag.deadline_status(p.get("deadline"), today, p.get("period")),

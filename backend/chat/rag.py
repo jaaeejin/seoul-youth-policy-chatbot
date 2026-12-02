@@ -251,6 +251,14 @@ def add_closed_notice(answer: str, sources) -> str:
     return answer.rstrip() + "\n" + "\n".join(lines) + "\n다음 공고 일정은 청년몽땅정보통 정책 캘린더에서 확인하세요."
 
 
+def excerpt(chunk_text: str, limit: int = 160) -> str:
+    """출처 카드에 보일 근거 문장 일부: 머리줄([정책명] 항목)을 빼고 목록 기호를 ' · '로 이어 붙인다."""
+    body = chunk_text.split("\n", 1)[-1]
+    parts = [re.sub(r"^[-•]\s*", "", line).strip() for line in body.split("\n") if line.strip()]
+    text = " · ".join(p for p in parts if not re.fullmatch(r"\[.*\]", p))
+    return text[:limit] + ("…" if len(text) > limit else "")
+
+
 def trim_to_sentence(text: str) -> str:
     """잘린 답변을 마지막으로 끝난 문장(요. / 다. / ] 등)까지만 남긴다."""
     ends = [(text.rfind(m), len(m)) for m in ("요.", "다.", "].", "]", "요!")]

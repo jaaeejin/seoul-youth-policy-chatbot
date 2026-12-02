@@ -25,7 +25,8 @@
   nav button { border:0; background:none; font:inherit; font-size:14px; color:var(--sub); padding:6px 12px; border-radius:8px; cursor:pointer; }
   nav button[aria-selected="true"] { background:var(--accent-soft); color:var(--accent); font-weight:600; }
 
-  main { max-width:820px; margin:0 auto; padding:20px 20px 140px; }
+  main { max-width:820px; margin:0 auto; padding:20px 20px 160px; }
+  .q { scroll-margin-top:12px; }
   .intro h1 { font-size:21px; margin:8px 0 4px; letter-spacing:-0.3px; }
   .intro p { margin:0 0 14px; color:var(--sub); }
   .chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:6px; }
@@ -60,7 +61,7 @@
   .fb button { border:1px solid var(--line); background:var(--card); border-radius:7px; padding:3px 10px; font:inherit; font-size:12.5px; color:var(--sub); cursor:pointer; }
   .fb button:hover { border-color:var(--accent); color:var(--accent); }
 
-  .composer { position:fixed; left:0; right:0; bottom:0; background:linear-gradient(to top, var(--bg) 70%, transparent); padding:14px 0 18px; }
+  .composer { position:fixed; left:0; right:0; bottom:0; background:var(--bg); border-top:1px solid var(--line); padding:12px 0 16px; }
   .composer .in { max-width:820px; margin:0 auto; padding:0 20px; }
   .filters { display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:13px; color:var(--sub); margin-bottom:8px; }
   .filters label { display:flex; align-items:center; gap:6px; }
@@ -198,7 +199,7 @@
       <div class="no">${s.no}</div>
       <div class="t">${esc(s.name)}${badge(s.status)}</div>
       <div class="s">${esc(s.agency)} · ${esc(s.year)}년 · 근거 항목: ${esc(s.section)} · 신청 기간: ${esc(period)}</div>
-      <div class="ex">${esc(s.excerpt)}${s.excerpt && s.excerpt.length >= 160 ? "…" : ""}</div>
+      <div class="ex">${esc(s.excerpt)}</div>
       <div class="links"><a href="${esc(s.url)}" target="_blank" rel="noopener">공고 원문</a>${s.applyUrl ? `<a href="${esc(s.applyUrl)}" target="_blank" rel="noopener">신청 페이지</a>` : ""}</div>
     </div>`;
   }
@@ -258,7 +259,7 @@
       aEl.innerHTML = `<div class="err">서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>`;
     } finally {
       $("send").disabled = false; $("q").focus();
-      aEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      qEl.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }
   $("ask").addEventListener("submit", (e) => { e.preventDefault(); ask($("q").value); });
