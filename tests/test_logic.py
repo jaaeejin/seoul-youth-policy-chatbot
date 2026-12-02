@@ -207,6 +207,9 @@ def test_select_evidence():
     mind = [{"key": "m0", "distance": 0.784}, {"key": "m2", "distance": 0.837}, {"key": "m1", "distance": 0.849},
             {"key": "x", "distance": 0.88}]
     assert [r["key"] for r in rag.select_evidence(mind, 0.8)] == ["m0", "m2", "m1"]
+    many = [{"key": f"a{i}", "distance": 0.5 + i / 100, "metadata": {"policyId": "a"}} for i in range(5)] + \
+           [{"key": "b0", "distance": 0.6, "metadata": {"policyId": "b"}}]
+    assert [r["key"] for r in rag.select_evidence(many, 0.8)] == ["a0", "a1", "a2", "b0"]
     weather = [{"key": "w", "distance": 0.867}, {"key": "w2", "distance": 0.868}]
     assert rag.select_evidence(weather, 0.8) == []
 

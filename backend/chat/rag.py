@@ -148,7 +148,7 @@ def merge_results(*lists):
     return out
 
 
-def select_evidence(results, max_distance: float, keep: int = 5, margin: float = 0.07):
+def select_evidence(results, max_distance: float, keep: int = 5, margin: float = 0.07, per_policy_cap: int = 3):
     """근거로 쓸 조각을 고른다. 거리는 코사인 거리(작을수록 비슷함).
 
     - 가장 가까운 조각이 max_distance보다 멀면 근거 없음 → 빈 목록 (모델을 부르지 않음)
@@ -159,7 +159,16 @@ def select_evidence(results, max_distance: float, keep: int = 5, margin: float =
     if not scored or scored[0]["distance"] > max_distance:
         return []
     limit = max(max_distance, scored[0]["distance"] + margin)
-    return [r for r in scored if r["distance"] <= limit][:keep]
+    out, per_policy = [], {}
+    for r in scored:
+        if r["distance"] > limit:
+            break
+        pid = (r.get("metadata") or {}).get("policyId")
+        if per_policy.get(pid, 0) >= per_policy_cap:   # 한 정책이 근거 자리를 다 차지하지 않게
+            continue
+        per_policy[pid] = per_policy.get(pid, 0) + 1
+        out.append(r)
+    return out[:keep]
 
 
 SYSTEM_PROMPT = """너는 서울 청년정책 안내 챗봇이다. 아래 규칙을 반드시 지킨다.

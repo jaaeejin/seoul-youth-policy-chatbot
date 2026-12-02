@@ -129,7 +129,8 @@ def chat(body):
     flt = rag.build_filter(req["age"], req["target"], req["openOnly"], today, named or None, category)
 
     vector = embed(rag.query_for_embedding(masked))
-    results = search(vector, flt)
+    broad = bool(category or req["openOnly"])     # "주거 지원만", "지금 신청 가능한 것만" 같은 목록형 질문은 더 넓게 찾는다
+    results = search(vector, flt, top_k=10 if broad else None)
     if (named or category) and not results:   # 이름 · 분야로 좁혔는데 아무것도 없으면 그 조건만 풀어 다시 찾는다
         flt = rag.build_filter(req["age"], req["target"], req["openOnly"], today)
         results = search(vector, flt)
@@ -139,7 +140,7 @@ def chat(body):
     for pid in sorted(kw_hits):      # 정책마다 가장 가까운 조각 1개씩 (한데 묶어 찾으면 가까운 정책이 자리를 다 차지함)
         kw_flt = rag.build_filter(req["age"], req["target"], req["openOnly"], today, {pid})
         results = rag.merge_results(results, search(vector, kw_flt, top_k=1))
-    evidence = rag.select_evidence(results, MAX_DISTANCE, keep=TOP_K + 2)
+    evidence = rag.select_evidence(results, MAX_DISTANCE, keep=8 if broad else TOP_K + 2)
 
     usage, cited = {}, []
     if not evidence:
