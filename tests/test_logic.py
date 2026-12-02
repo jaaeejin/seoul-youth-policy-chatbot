@@ -232,6 +232,8 @@ def test_polish_answer():
     assert "서울시 희망두배 청년통장은" in out and "[3]" in out
     assert "신청할 수 있어요." in out
     assert "있다면" in out          # 문장 끝이 아니면 바꾸지 않음
+    out2 = rag.polish_answer("**행복주택**\n소득 기준으로 '150% 이하'를 쓴다. 1인 가구는 68,641원 이하이에요. 공공임대주택이에요.")
+    assert "**" not in out2 and "쓴다" not in out2 and "이하예요" in out2 and "공공임대주택이에요" in out2
 
 
 def test_trim_to_sentence():

@@ -211,7 +211,7 @@ def strip_bad_citations(answer: str, n_evidence: int) -> str:
 _ENDINGS = [
     ("할 수 있다", "할 수 있어요"), ("할 수 없다", "할 수 없어요"), ("수 있다", "수 있어요"), ("수 없다", "수 없어요"),
     ("않는다", "않아요"), ("있다", "있어요"), ("없다", "없어요"), ("된다", "돼요"), ("준다", "줘요"), ("본다", "봐요"),
-    ("한다", "해요"), ("이다", "이에요"), ("합니다", "해요"), ("입니다", "이에요"), ("됩니다", "돼요"), ("있습니다", "있어요"),
+    ("한다", "해요"), ("쓴다", "써요"), ("이다", "이에요"), ("합니다", "해요"), ("입니다", "이에요"), ("됩니다", "돼요"), ("있습니다", "있어요"),
 ]
 _END_RE = re.compile("(" + "|".join(re.escape(a) for a, _ in _ENDINGS) + r")(?=\s*(?:[.!]|\[\d|$))", re.M)
 
@@ -219,8 +219,15 @@ _END_RE = re.compile("(" + "|".join(re.escape(a) for a, _ in _ENDINGS) + r")(?=\
 def polish_answer(answer: str) -> str:
     """답변 다듬기: 정책 이름에 씌운 대괄호를 벗기고, 문장 끝 '~다/~습니다'를 해요체로 바꾼다. 출처 번호 [1]은 그대로."""
     answer = re.sub(r"\[([^\]\d][^\]]{1,40})\]", r"\1", answer)
+    answer = re.sub(r"\*\*(.+?)\*\*", r"\1", answer)                  # 마크다운 굵게 표시 제거
+    answer = re.sub(r"^#{1,6}\s*", "", answer, flags=re.M)             # 마크다운 제목 표시 제거
     table = dict(_ENDINGS)
-    return _END_RE.sub(lambda m: table[m.group(1)], answer)
+    answer = _END_RE.sub(lambda m: table[m.group(1)], answer)
+
+    def _ieyo(m):  # 받침 없는 말 뒤의 '이에요'는 '예요' (이하이에요 → 이하예요)
+        ch = m.group(1)
+        return f"{ch}예요" if (ord(ch) - 0xAC00) % 28 == 0 else m.group(0)
+    return re.sub(r"([가-힣])이에요", _ieyo, answer)
 
 
 def query_for_embedding(masked_question: str) -> str:
