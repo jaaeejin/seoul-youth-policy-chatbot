@@ -86,10 +86,13 @@ def generate(user_message: str):
         modelId=CHAT_MODEL_ID,
         system=[{"text": rag.SYSTEM_PROMPT}],
         messages=[{"role": "user", "content": [{"text": user_message}]}],
-        inferenceConfig={"maxTokens": 800, "temperature": 0.0},
+        inferenceConfig={"maxTokens": 1500, "temperature": 0.0},
     )
     text = "".join(c.get("text", "") for c in res["output"]["message"]["content"]).strip()
-    return text, res.get("usage", {})
+    if res.get("stopReason") == "max_tokens":      # 길이 제한에 걸려 잘린 답변은 마지막 완성 문장까지만 쓴다
+        text = rag.trim_to_sentence(text)
+    usage = dict(res.get("usage", {}), stopReason=res.get("stopReason"))
+    return text, usage
 
 
 def source_card(no, ev, policies_by_id, today):

@@ -234,6 +234,12 @@ def test_polish_answer():
     assert "있다면" in out          # 문장 끝이 아니면 바꾸지 않음
 
 
+def test_trim_to_sentence():
+    cut = "국민취업지원제도는 상시 신청할 수 있어요 [1].\n서울시 청년수당은 지난 공고예요. 다"
+    assert rag.trim_to_sentence(cut) == "국민취업지원제도는 상시 신청할 수 있어요 [1].\n서울시 청년수당은 지난 공고예요."
+    assert rag.trim_to_sentence("짧은 답") == "짧은 답"
+
+
 def test_closed_notice_added_once():
     srcs = [{"no": 1, "name": "서울시 청년수당", "status": "마감", "period": "2026.5.27~5.29"},
             {"no": 2, "name": "서울시 청년수당", "status": "마감", "period": "2026.5.27~5.29"},
