@@ -215,6 +215,25 @@ def test_select_evidence():
 
 
 # ---------- 프롬프트 · 출처 번호 ----------
+def test_eligibility_added_for_condition_question():
+    """4주차 오답 재현: 보증료 질문에서 지원 대상(#001, 0.7598)이 한 정책 3조각 제한에 밀려 빠졌다."""
+    def ch(i, d, sec):
+        return {"key": f"seoul-jeonse-guarantee-fee#{i:03d}", "distance": d,
+                "metadata": {"policyId": "seoul-jeonse-guarantee-fee", "section": sec}}
+    rs = [ch(2, 0.6133, "지원 내용"), ch(3, 0.7416, "신청 기간과 방법"), ch(4, 0.743, "제출서류"),
+          ch(0, 0.7596, "한눈에 보기"), ch(1, 0.7598, "지원 대상")]
+    ev = rag.select_evidence(rs, 0.8, keep=7)
+    assert [e["key"][-3:] for e in ev] == ["002", "003", "004"]          # 고치기 전 근거: 지원 대상 없음
+    q = "보증료 지원받으려면 보증금이 얼마 이하여야 해?"
+    assert rag.needs_eligibility(q, ev) == "seoul-jeonse-guarantee-fee"
+    assert rag.pick_eligibility(rs, "seoul-jeonse-guarantee-fee", 0.8)["key"].endswith("#001")
+    assert rag.needs_eligibility("청년월세 신청은 어디서 해?", ev) is None   # 조건을 묻지 않으면 그대로
+    assert rag.needs_eligibility(q, ev + [rs[4]]) is None                  # 이미 있으면 더하지 않음
+    assert rag.pick_eligibility([ch(5, 0.7, "제외 대상")], "seoul-jeonse-guarantee-fee", 0.8) is None
+    assert rag.pick_eligibility([ch(1, 0.85, "지원 대상")], "seoul-jeonse-guarantee-fee", 0.8) is None  # 거리 기준은 지킴
+    assert "제한이 없다" in rag.SYSTEM_PROMPT
+
+
 def test_build_prompt_marks_closed():
     ev = [{"metadata": {"policyId": "p1", "text": "[청년수당] 지원 대상\n만 19~34세"}}]
     by_id = {"p1": {"name": "서울시 청년수당", "agency": "서울시", "deadline": "2026-05-29", "period": "2026.5.27~5.29"}}

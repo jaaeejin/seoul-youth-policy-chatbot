@@ -141,6 +141,13 @@ def chat(body):
         kw_flt = rag.build_filter(req["age"], req["target"], req["openOnly"], today, {pid})
         results = rag.merge_results(results, search(vector, kw_flt, top_k=1))
     evidence = rag.select_evidence(results, MAX_DISTANCE, keep=8 if broad else TOP_K + 2)
+    # 자격 · 기준을 묻는데 1등 정책의 '지원 대상' 조각이 빠졌으면(한 정책 3조각 제한 등) 찾아서 더한다
+    elig_pid = rag.needs_eligibility(masked, evidence)
+    if elig_pid:
+        extra = rag.pick_eligibility(results, elig_pid, MAX_DISTANCE) or rag.pick_eligibility(
+            search(vector, rag.build_filter(policy_ids={elig_pid}), top_k=10), elig_pid, MAX_DISTANCE)
+        if extra:
+            evidence.append(extra)
 
     usage, cited = {}, []
     if not evidence:
