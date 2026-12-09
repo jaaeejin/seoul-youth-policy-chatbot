@@ -179,7 +179,9 @@ def chat(body):
         "createdAt": int(time.time()),
         "expiresAt": int(time.time()) + TTL_DAYS * 86400,
     })
+    # notFound · sources는 CloudWatch 지표 필터(근거 없음 비율, 출처 수)가 읽는다
     print(json.dumps({"chat": {"logId": log_id, "retrieved": len(results), "evidence": len(evidence),
+                               "notFound": 0 if sources else 1, "sources": len(sources),
                                "cited": cited, "named": sorted(named), "keywordHits": sorted(kw_hits), "latencyMs": latency_ms,
                                "usage": usage}}, ensure_ascii=False))
 

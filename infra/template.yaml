@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
-  Seoul youth policy RAG chatbot - week 3 MVP
+  Seoul youth policy RAG chatbot - week 4 operations
   (S3 docs store + ingest Lambda, S3 Vectors search, Bedrock Titan V2 / Nova Lite,
   DynamoDB, least-privilege IAM roles, Lambda + HTTP API, S3 + CloudFront web)
 
@@ -443,7 +443,169 @@ Resources:
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*"
 
+  # ---------- 운영 모니터링 (4주차) ----------
+  # chat 함수가 남기는 JSON 로그 한 줄({"chat": {...}})에서 서비스 지표를 뽑는다
+  ChatLatencyMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref ChatLogGroup
+      FilterPattern: "{ $.chat.latencyMs = * }"
+      MetricTransformations:
+        - MetricNamespace: !Sub "${ProjectName}/${Stage}"
+          MetricName: ChatLatencyMs
+          MetricValue: "$.chat.latencyMs"
+          Unit: Milliseconds
+
+  ChatNotFoundMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref ChatLogGroup
+      FilterPattern: "{ $.chat.notFound = * }"
+      MetricTransformations:
+        - MetricNamespace: !Sub "${ProjectName}/${Stage}"
+          MetricName: NotFoundAnswers
+          MetricValue: "$.chat.notFound"
+          DefaultValue: 0
+
+  ChatInputTokensMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref ChatLogGroup
+      FilterPattern: "{ $.chat.usage.inputTokens = * }"
+      MetricTransformations:
+        - MetricNamespace: !Sub "${ProjectName}/${Stage}"
+          MetricName: InputTokens
+          MetricValue: "$.chat.usage.inputTokens"
+
+  ChatOutputTokensMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref ChatLogGroup
+      FilterPattern: "{ $.chat.usage.outputTokens = * }"
+      MetricTransformations:
+        - MetricNamespace: !Sub "${ProjectName}/${Stage}"
+          MetricName: OutputTokens
+          MetricValue: "$.chat.usage.outputTokens"
+
+  ChatAwsErrorMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref ChatLogGroup
+      FilterPattern: "{ $.error = * }"
+      MetricTransformations:
+        - MetricNamespace: !Sub "${ProjectName}/${Stage}"
+          MetricName: BedrockOrAwsErrors
+          MetricValue: "1"
+          DefaultValue: 0
+
+  # 경보: 알림 대상(SNS)은 아직 연결하지 않고, 콘솔 경보 상태로만 본다
+  ChatErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${ProjectName}-${Stage}-chat-errors"
+      AlarmDescription: chat Lambda unhandled errors in 5 minutes
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ChatFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+  ChatSlowAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${ProjectName}-${Stage}-chat-slow"
+      AlarmDescription: chat p90 duration over 5 seconds for 2 of 3 periods (5 min)
+      Namespace: AWS/Lambda
+      MetricName: Duration
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ChatFunction
+      ExtendedStatistic: p90
+      Period: 300
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 2
+      Threshold: 5000
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+
+  Api5xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${ProjectName}-${Stage}-api-5xx"
+      AlarmDescription: HTTP API 5xx responses in 5 minutes
+      Namespace: AWS/ApiGateway
+      MetricName: 5xx
+      Dimensions:
+        - Name: ApiId
+          Value: !Ref HttpApi
+        - Name: Stage
+          Value: $default
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+  OpsDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub "${ProjectName}-${Stage}-ops"
+      DashboardBody: !Sub
+        - |
+          {
+            "start": "-PT3H",
+            "widgets": [
+              {"type": "text", "x": 0, "y": 0, "width": 24, "height": 1,
+               "properties": {"markdown": "## ${ProjectName}-${Stage} operations - requests, latency, errors, answer quality, model usage"}},
+              {"type": "metric", "x": 0, "y": 1, "width": 8, "height": 6,
+               "properties": {"title": "API requests / 4xx / 5xx", "region": "${AWS::Region}", "stat": "Sum", "period": 60, "view": "timeSeries",
+                 "metrics": [["AWS/ApiGateway", "Count", "ApiId", "${HttpApi}", "Stage", "$default", {"label": "requests"}],
+                             [".", "4xx", ".", ".", ".", ".", {"label": "4xx"}],
+                             [".", "5xx", ".", ".", ".", ".", {"label": "5xx"}]]}},
+              {"type": "metric", "x": 8, "y": 1, "width": 8, "height": 6,
+               "properties": {"title": "API latency (ms)", "region": "${AWS::Region}", "period": 60, "view": "timeSeries",
+                 "metrics": [["AWS/ApiGateway", "Latency", "ApiId", "${HttpApi}", "Stage", "$default", {"stat": "p50", "label": "p50"}],
+                             ["...", {"stat": "p90", "label": "p90"}],
+                             ["...", {"stat": "Maximum", "label": "max"}]]}},
+              {"type": "metric", "x": 16, "y": 1, "width": 8, "height": 6,
+               "properties": {"title": "chat Lambda invocations / errors / throttles / concurrency", "region": "${AWS::Region}", "period": 60, "view": "timeSeries",
+                 "metrics": [["AWS/Lambda", "Invocations", "FunctionName", "${ChatFunction}", {"stat": "Sum", "label": "invocations"}],
+                             [".", "Errors", ".", ".", {"stat": "Sum", "label": "errors"}],
+                             [".", "Throttles", ".", ".", {"stat": "Sum", "label": "throttles"}],
+                             [".", "ConcurrentExecutions", ".", ".", {"stat": "Maximum", "label": "concurrency (max)"}]]}},
+              {"type": "metric", "x": 0, "y": 7, "width": 8, "height": 6,
+               "properties": {"title": "chat Lambda duration (ms)", "region": "${AWS::Region}", "period": 60, "view": "timeSeries",
+                 "metrics": [["AWS/Lambda", "Duration", "FunctionName", "${ChatFunction}", {"stat": "p50", "label": "p50"}],
+                             ["...", {"stat": "p90", "label": "p90"}],
+                             ["...", {"stat": "Maximum", "label": "max"}]],
+                 "annotations": {"horizontal": [{"label": "alarm 5s", "value": 5000}]}}},
+              {"type": "metric", "x": 8, "y": 7, "width": 8, "height": 6,
+               "properties": {"title": "answers / not-found answers", "region": "${AWS::Region}", "period": 300, "view": "timeSeries", "stat": "Sum",
+                 "metrics": [["${ProjectName}/${Stage}", "ChatLatencyMs", {"stat": "SampleCount", "label": "answers"}],
+                             [".", "NotFoundAnswers", {"label": "not found"}]]}},
+              {"type": "metric", "x": 16, "y": 7, "width": 8, "height": 6,
+               "properties": {"title": "Bedrock tokens (5-min sum)", "region": "${AWS::Region}", "period": 300, "view": "timeSeries", "stat": "Sum",
+                 "metrics": [["${ProjectName}/${Stage}", "InputTokens", {"label": "input tokens"}],
+                             [".", "OutputTokens", {"label": "output tokens"}]]}},
+              {"type": "alarm", "x": 0, "y": 13, "width": 8, "height": 4,
+               "properties": {"title": "alarms", "alarms": ["${ChatErrorsAlarm.Arn}", "${ChatSlowAlarm.Arn}", "${Api5xxAlarm.Arn}"]}},
+              {"type": "log", "x": 8, "y": 13, "width": 16, "height": 8,
+               "properties": {"title": "recent answers (chat log)", "region": "${AWS::Region}", "view": "table",
+                 "query": "SOURCE '${ChatLogGroup}' | filter ispresent(chat.logId) | fields @timestamp, chat.latencyMs as ms, chat.evidence as evidence, chat.sources as sources, chat.notFound as notFound, chat.usage.inputTokens as inTok, chat.usage.outputTokens as outTok | sort @timestamp desc | limit 20"}}
+            ]
+          }
+        - {}
+
 Outputs:
+  DashboardUrl:
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards/dashboard/${ProjectName}-${Stage}-ops"
   ApiUrl:
     Value: !GetAtt HttpApi.ApiEndpoint
   WebUrl:
